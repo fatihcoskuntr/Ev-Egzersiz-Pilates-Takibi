@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ev Egzersiz & Pilates Takibi</title>
+  <style>
+    :root {
+      --bg: #111827;
+      --surface: #1f2937;
+      --surface-2: #374151;
+      --text: #f9fafb;
+      --muted: #9ca3af;
+      --accent: #10b981;
+      --accent-hover: #059669;
+      --border: #374151;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      background: rgba(17, 24, 39, 0.95);
+      border-bottom: 1px solid var(--border);
+    }
+    header h1 { margin: 0; font-size: 1.15rem; }
+    select, input, button {
+      font: inherit;
+      border-radius: 8px;
+    }
+    select, input {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+    }
+    button {
+      padding: 9px 14px;
+      border: none;
+      background: var(--accent);
+      color: #06281e;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: var(--accent-hover); }
+    button.secondary { background: var(--surface-2); color: var(--text); }
+    main {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 16px;
+      display: grid;
+      gap: 20px;
+    }
+    .exercise-grid { display: grid; gap: 10px; }
+    .exercise-card {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 0.75rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      color: var(--accent);
+      margin-right: 6px;
+    }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+    .session-box {
+      padding: 16px;
+      background: var(--surface);
+      border: 1px solid var(--accent);
+      border-radius: 12px;
+    }
+    .form-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+    .form-row label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .timer-box {
+      margin-top: 12px;
+      padding: 12px;
+      background: var(--bg);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .timer-display {
+      font-size: 1.5rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    #historyList { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+    .history-item {
+      padding: 10px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Ev Egzersiz & Pilates Takibi</h1>
+    <select id="regionFilter">
+      <option value="all">Tüm Bölgeler</option>
+      <option value="bacak-kalca">Bacak & Kalça</option>
+      <option value="sirt-omuz">Sırt & Omuz</option>
+      <option value="core-pilates">Core & Pilates</option>
+      <link rel="manifest" href="./manifest.json" />
+      <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+      <meta name="theme-color" content="#10b981" />
+    </select>
+  </header>
+
+  <main>
+    <section id="exerciseList"></section>
+    <section id="activeSession"></section>
+    <section id="historySection">
+      <h2>Son Kayıtlar</h2>
+      <ul id="historyList"></ul>
+    </section>
+  </main>
+
+  <script>
+    const EXERCISES = [
+      {
+        id: "db-goblet-squat",
+        name: "Dumbbell Goblet Squat",
+        mode: "strength",
+        region: "bacak-kalca",
+        defaultReps: 12,
+        restSec: 60,
+        note: "Topuklar yerde, gövde dik."
+      },
+      {
+        id: "db-row",
+        name: "Tek Kol Dumbbell Row",
+        mode: "strength",
+        region: "sirt-omuz",
+        defaultReps: 10,
+        restSec: 60,
+        note: "Kürek kemiğini geriye sıkıştır."
+      },
+      {
+        id: "pilates-glute-bridge",
+        name: "Pilates Bridge Akışı",
+        mode: "pilates",
+        region: "bacak-kalca",
+        defaultReps: 12,
+        durationSec: 45,
+        note: "Kaburgaları içeri topla, kontrollü in."
+      },
+      {
+        id: "pilates-core",
+        name: "Pilates Core & Mobilite",
+        mode: "pilates",
+        region: "core-pilates",
+        defaultReps: 10,
+        durationSec: 60,
+        note: "Nefesle senkronize, bel boşluğunu koru."
+      }
+    ];
+
+    const REGION_LABELS = {
+      "bacak-kalca": "Bacak & Kalça",
+      "sirt-omuz": "Sırt & Omuz",
+      "core-pilates": "Core & Pilates"
+    };
+
+    const STORAGE_KEY = "evfit_logs_v1";
+    const regionFilterEl = document.getElementById("regionFilter");
+    const exerciseListEl = document.getElementById("exerciseList");
+    const activeSessionEl = document.getElementById("activeSession");
+    const historyListEl = document.getElementById("historyList");
+
+    let selectedExercise = null;
+    let timerInterval = null;
+    let remainingSec = 0;
+
+    function getLogs() {
+      return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    }
+
+    function saveLog(entry) {
+      const logs = getLogs();
+      logs.unshift({ ...entry, id: String(Date.now()) + Math.random(), createdAt: new Date().toISOString() });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(logs));
+    }
+
+    function clearTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    function formatSec(totalSec) {
+      const mins = String(Math.floor(totalSec / 60)).padStart(2, "0");
+      const secs = String(totalSec % 60).padStart(2, "0");
+      return `${mins}:${secs}`;
+    }
+
+    function renderExercises() {
+      const selectedRegion = regionFilterEl.value;
+      const filtered = EXERCISES.filter(
+        (ex) => selectedRegion === "all" || ex.region === selectedRegion
+      );
+
+      exerciseListEl.innerHTML = `<div class="exercise-grid"></div>`;
+      const grid = exerciseListEl.querySelector(".exercise-grid");
+
+      filtered.forEach((ex) => {
+        const card = document.createElement("div");
+        card.className = "exercise-card";
+        const modeText = ex.mode === "strength" ? "Ağırlık / Kuvvet" : "Pilates";
+        const regionText = REGION_LABELS[ex.region] || ex.region;
+
+        card.innerHTML = `
+          <div>
+            <div>
+              <span class="badge">${modeText}</span>
+              <span class="badge">${regionText}</span>
+            </div>
+            <strong>${ex.name}</strong>
+            <div class="muted">${ex.note}</div>
+          </div>
+          <button type="button">Seç</button>
+        `;
+        card.querySelector("button").addEventListener("click", () => startExerciseSession(ex.id));
+        grid.appendChild(card);
+      });
+    }
+
+    function startExerciseSession(exerciseId) {
+      clearTimer();
+      selectedExercise = EXERCISES.find((e) => e.id === exerciseId);
+      if (!selectedExercise) return;
+
+      const isStrength = selectedExercise.mode === "strength";
+      remainingSec = isStrength ? (selectedExercise.restSec || 60) : (selectedExercise.durationSec || 45);
+
+      activeSessionEl.innerHTML = `
+        <div class="session-box">
+          <h2>Aktif Egzersiz: ${selectedExercise.name}</h2>
+          <p class="muted">${selectedExercise.note}</p>
+
+          <form id="logForm">
+            <div class="form-row">
+              <label>
+                Set No
+                <input type="number" id="setInput" min="1" value="1" required />
+              </label>
+              ${
+                isStrength
+                  ? `
+                <label>
+                  Ağırlık (kg)
+                  <input type="number" id="weightInput" step="0.5" min="0" value="10" required />
+                </label>
+                <label>
+                  Tekrar
+                  <input type="number" id="repsInput" min="1" value="${selectedExercise.defaultReps || 12}" required />
+                </label>
+              `
+                  : `
+                <label>
+                  Süre (sn)
+                  <input type="number" id="durationInput" min="5" value="${selectedExercise.durationSec || 45}" required />
+                </label>
+                <label>
+                  Tekrar / Akış
+                  <input type="number" id="repsInput" min="1" value="${selectedExercise.defaultReps || 10}" />
+                </label>
+              `
+              }
+            </div>
+            <button type="submit">Seti Kaydet</button>
+          </form>
+
+          <div class="timer-box">
+            <div>
+              <div class="muted">${isStrength ? "Dinlenme Sayacı" : "Hareket Süresi Sayacı"}</div>
+              <div class="timer-display" id="timerDisplay">${formatSec(remainingSec)}</div>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button type="button" id="toggleTimerBtn">Başlat</button>
+              <button type="button" class="secondary" id="resetTimerBtn">Sıfırla</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const displayEl = document.getElementById("timerDisplay");
+      const toggleBtn = document.getElementById("toggleTimerBtn");
+      const resetBtn = document.getElementById("resetTimerBtn");
+
+      toggleBtn.addEventListener("click", () => {
+        if (timerInterval) {
+          clearTimer();
+          toggleBtn.textContent = "Devam Et";
+          return;
+        }
+        toggleBtn.textContent = "Duraklat";
+        timerInterval = setInterval(() => {
+          if (remainingSec > 0) {
+            remainingSec -= 1;
+            displayEl.textContent = formatSec(remainingSec);
+          } else {
+            clearTimer();
+            toggleBtn.textContent = "Başlat";
+          }
+        }, 1000);
+      });
+
+      resetBtn.addEventListener("click", () => {
+        clearTimer();
+        remainingSec = isStrength
+          ? (selectedExercise.restSec || 60)
+          : (Number(document.getElementById("durationInput")?.value) || 45);
+        displayEl.textContent = formatSec(remainingSec);
+        toggleBtn.textContent = "Başlat";
+      });
+
+      document.getElementById("logForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const setNo = Number(document.getElementById("setInput").value);
+        const reps = Number(document.getElementById("repsInput").value);
+        saveLog({
+          exerciseId: selectedExercise.id,
+          exerciseName: selectedExercise.name,
+          mode: selectedExercise.mode,
+          region: selectedExercise.region,
+          setNo,
+          reps,
+          weightKg: isStrength ? Number(document.getElementById("weightInput").value) : null,
+          durationSec: !isStrength ? Number(document.getElementById("durationInput").value) : null
+        });
+        document.getElementById("setInput").value = setNo + 1;
+        renderHistory();
+      });
+    }
+
+    function renderHistory() {
+      const logs = getLogs();
+      if (!logs.length) {
+        historyListEl.innerHTML = `<li class="muted">Henüz kayıt yok. Bir egzersiz seçip set kaydedebilirsin.</li>`;
+        return;
+      }
+      historyListEl.innerHTML = logs
+        .slice(0, 15)
+        .map((log) => {
+          const dateStr = new Date(log.createdAt).toLocaleString("tr-TR", {
+            day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"
+          });
+          const detail = log.mode === "strength"
+            ? `${log.weightKg} kg × ${log.reps} tekrar`
+            : `${log.durationSec} sn (${log.reps} tekrar/akış)`;
+          return `
+            <li class="history-item">
+              <strong>${log.exerciseName}</strong> — Set ${log.setNo}: ${detail}
+              <div class="muted">${dateStr}</div>
+            </li>
+          `;
+        })
+        .join("");
+    }
+
+    regionFilterEl.addEventListener("change", renderExercises);
+    renderExercises();
+    renderHistory();
+  </script>
+  <script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch((err) => {
+        console.error("Service Worker kaydı başarısız:", err);
+      });
+    });
+  }
+  </script>
+</body>
+</html>
